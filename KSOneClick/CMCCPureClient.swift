@@ -323,7 +323,7 @@ final class CMCCPureClient {
                             inPtr.baseAddress,
                             data.count,
                             outPtr.baseAddress,
-                            out.count,
+                            outPtr.count,
                             &outLen
                         )
                     }
