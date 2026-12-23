@@ -23,6 +23,27 @@ final class CUPureClient {
     }
 
     func requestAccessCode() async throws -> CarrierAuthResult {
+        var lastError: Error?
+        for attempt in 0..<3 {
+            do {
+                return try await requestAccessCodeOnce()
+            } catch {
+                lastError = error
+                let msg = error.localizedDescription
+                // CU auth 2103 (seq not found/expired) is transient; a fresh qc/seq
+                // succeeds. Retry the whole flow instead of failing the app.
+                if msg.contains("code=2103") || msg.contains("code=2102") || msg.contains("no seq") {
+                    let ns = UInt64((attempt + 1) * 1_000_000_000)
+                    try? await Task.sleep(nanoseconds: ns)
+                    continue
+                }
+                throw error
+            }
+        }
+        throw lastError ?? NSError(domain: "CU", code: 14, userInfo: [NSLocalizedDescriptionKey: "CU qc retry failed"])
+    }
+
+    private func requestAccessCodeOnce() async throws -> CarrierAuthResult {
         let sess = KSCrypto.randomHex(16)
         let key = Data(sess.prefix(16).utf8)
         let iv = Data(sess.suffix(16).utf8)
