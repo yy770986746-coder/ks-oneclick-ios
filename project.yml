@@ -1,0 +1,44 @@
+name: KSOneClick
+options:
+  bundleIdPrefix: com.ks.oneclick
+  deploymentTarget:
+    iOS: "15.0"
+  xcodeVersion: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+targets:
+  KSOneClick:
+    type: application
+    platform: iOS
+    sources:
+      - path: KSOneClick
+        excludes:
+          - Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ks.oneclick.ios
+        PRODUCT_NAME: KSOneClick
+        INFOPLIST_FILE: KSOneClick/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        SWIFT_OBJC_BRIDGING_HEADER: KSOneClick/KSOneClick-Bridging-Header.h
+        TARGETED_DEVICE_FAMILY: "1"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""
+        KS_PROMO: "j8me6xss"
+        KS_APP_NAME: "KS一键登录"
+        KS_CARRIER: "auto"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_BITCODE: NO
+schemes:
+  KSOneClick:
+    build:
+      targets:
+        KSOneClick: all
+    run:
+      config: Debug
+    archive:
+      config: Release

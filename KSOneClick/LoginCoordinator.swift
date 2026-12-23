@@ -1,0 +1,83 @@
+import UIKit
+import WebKit
+
+final class LoginCoordinator {
+    weak var presenter: UIViewController?
+    weak var webView: WKWebView?
+    private let cmcc = CMCCPureClient()
+    private var running = false
+
+    func handleBridge(method: String, args: [Any]) {
+        switch method {
+        case "retryExtract", "startAll3", "retry", "maybeStartAll3":
+            startLogin()
+        case "recheckWifi":
+            NSLog("bridge recheckWifi")
+        case "openWifiSettings":
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        case "openJump":
+            if let s = args.first as? String, let url = URL(string: s) {
+                UIApplication.shared.open(url)
+            }
+        case "getDeviceInfo":
+            NSLog("bridge getDeviceInfo")
+        default:
+            NSLog("bridge method=\(method)")
+        }
+    }
+
+    func startLogin() {
+        guard !running else { return }
+        running = true
+        Task { [weak self] in
+            guard let self = self else { return }
+            do {
+                let carrier = CarrierDetector.detect()
+                let result: CarrierAuthResult
+                let carrierTitle: String
+                switch carrier {
+                case .cmcc:
+                    let r = try await self.cmcc.requestToken()
+                    result = CarrierAuthResult(token: r.token, phone: r.securityPhone)
+                    carrierTitle = "移动"
+                case .telecom:
+                    result = try await CTPureClient().requestAccessCode()
+                    carrierTitle = "电信"
+                case .unicom:
+                    result = try await CUPureClient().requestAccessCode()
+                    carrierTitle = "联通"
+                case .unknown:
+                    throw NSError(
+                        domain: "KSOneClick",
+                        code: 1002,
+                        userInfo: [NSLocalizedDescriptionKey: "未识别到运营商 SIM（可在 Info.plist 配 KSCarrier）"]
+                    )
+                }
+                do {
+                    _ = try await KuaishouLogin.login(carrier: carrier, token: result.token, phone: result.phone)
+                    await self.showAlert(
+                        title: "登录成功",
+                        message: "\(carrierTitle) token ok phone \(result.phone)"
+                    )
+                } catch {
+                    await self.showAlert(
+                        title: "\(carrierTitle) 取号成功",
+                        message: "token=\(result.token.prefix(8))... phone=\(result.phone)\nKuaishou: \(error.localizedDescription)"
+                    )
+                }
+            } catch {
+                await self.showAlert(title: "取号失败", message: error.localizedDescription)
+            }
+            self.running = false
+        }
+    }
+
+    @MainActor
+    private func showAlert(title: String, message: String) {
+        let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: "OK", style: .default))
+        presenter?.present(alert, animated: true)
+    }
+}

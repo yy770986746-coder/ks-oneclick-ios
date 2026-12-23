@@ -1,0 +1,82 @@
+name: ios-unsigned
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'KSOneClick/**'
+      - 'project.yml'
+      - '.github/workflows/ios-unsigned.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-unsigned-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build simulator (compile check)
+        run: |
+          xcodebuild \
+            -project KSOneClick.xcodeproj \
+            -scheme KSOneClick \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Archive unsigned device build
+        run: |
+          xcodebuild \
+            -project KSOneClick.xcodeproj \
+            -scheme KSOneClick \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/dev \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive \
+            -archivePath build/KSOneClick.xcarchive
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -R build/KSOneClick.xcarchive/Products/Applications/KSOneClick.app build/Payload/
+          cd build
+          zip -qry KSOneClick-unsigned.ipa Payload
+          ls -lh KSOneClick-unsigned.ipa
+
+      - name: Upload unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: KSOneClick-unsigned-ipa
+          path: build/KSOneClick-unsigned.ipa
+          if-no-files-found: error
+
+      - name: Upload xcarchive
+        uses: actions/upload-artifact@v4
+        with:
+          name: KSOneClick-xcarchive
+          path: build/KSOneClick.xcarchive
+          if-no-files-found: error
