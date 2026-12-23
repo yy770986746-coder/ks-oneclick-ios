@@ -77,19 +77,26 @@ final class LoginCoordinator {
                     )
                 }
                 do {
-                    _ = try await KuaishouLogin.login(carrier: carrier, token: result.token, phone: result.phone)
+                    let ks = try await KuaishouLogin.login(carrier: carrier, token: result.token, phone: result.phone)
+                    KSDevLog.shared.log("kuaishou_ok", [
+                        "carrier": carrier.rawValue,
+                        "uid": ks.uid,
+                        "phone": ks.phone,
+                        "ckLen": ks.ck.count,
+                        "ckHead": String(ks.ck.prefix(24)),
+                    ])
                     await self.showAlert(
                         title: "登录成功",
-                        message: "\(carrierTitle) token ok phone \(result.phone)"
+                        message: "\(carrierTitle) uid=\(ks.uid) phone=\(ks.phone)\nCK=\(ks.ck.prefix(24))..."
                     )
                 } catch {
-                    KSDevLog.shared.log("kuaishou_stub", [
+                    KSDevLog.shared.log("kuaishou_error", [
                         "carrier": carrier.rawValue,
                         "error": error.localizedDescription,
                     ])
                     await self.showAlert(
                         title: "\(carrierTitle) 取号成功",
-                        message: "token=\(result.token.prefix(8))... phone=\(result.phone)\nKuaishou: \(error.localizedDescription)"
+                        message: "phone=\(result.phone)\nKuaishou: \(error.localizedDescription)"
                     )
                 }
             } catch {
