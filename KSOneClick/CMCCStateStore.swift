@@ -53,4 +53,10 @@ final class CMCCStateStore {
         aid = v
         return v
     }
+
+    func reset() {
+        aid = nil
+        scrip = nil
+        securityPhone = nil
+    }
 }

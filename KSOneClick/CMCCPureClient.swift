@@ -86,15 +86,19 @@ final class CMCCPureClient {
     }
 
     func requestToken() async throws -> CMCCAuthResult {
-        let aid = store.ensureAID()
         if let scrip = store.scrip, !scrip.isEmpty {
             do {
-                return try await cacheRequest(aid: aid, scrip: scrip)
-            } catch CMCCError.response(let code, _) where code == "103902" {
-                store.scrip = nil
+                return try await cacheRequest(aid: store.ensureAID(), scrip: scrip)
+            } catch CMCCError.response(let code, _) where code == "103902" || code == "105313" || code == "103111" {
+                store.reset()
             }
         }
-        return try await normalRequest(aid: aid)
+        do {
+            return try await normalRequest(aid: store.ensureAID())
+        } catch CMCCError.response(let code, let desc) where code == "103111" || code == "105313" || code == "103902" {
+            store.reset()
+            throw CMCCError.response(code, desc)
+        }
     }
 
     private func normalRequest(aid: String) async throws -> CMCCAuthResult {

@@ -40,6 +40,7 @@ final class LoginCoordinator {
                 let carrierTitle: String
                 switch carrier {
                 case .cmcc:
+                    KSDevLog.shared.log("cmcc_net", ["cells": DeviceNetwork.cellularIPList()])
                     let r = try await self.cmcc.requestToken()
                     result = CarrierAuthResult(token: r.token, phone: r.securityPhone)
                     carrierTitle = "移动"
