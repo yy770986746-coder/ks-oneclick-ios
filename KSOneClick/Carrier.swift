@@ -25,7 +25,17 @@ enum CarrierDetector {
             case "46000", "46002", "46004", "46007": return .cmcc
             case "46001", "46006", "46009": return .unicom
             case "46003", "46005", "46011": return .telecom
-            default: continue
+            default: break
+            }
+            let name = (carrier.carrierName ?? "").uppercased()
+            if name.contains("移动") || name.contains("CMCC") || name.contains("CHINA MOBILE") {
+                return .cmcc
+            }
+            if name.contains("联通") || name.contains("UNICOM") {
+                return .unicom
+            }
+            if name.contains("电信") || name.contains("TELECOM") {
+                return .telecom
             }
         }
         return .unknown

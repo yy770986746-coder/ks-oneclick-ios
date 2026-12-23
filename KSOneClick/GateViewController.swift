@@ -61,6 +61,9 @@ final class GateViewController: UIViewController, WKNavigationDelegate {
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         NSLog("gate loaded promo=\(GateConfig.promo)")
         KSDevLog.shared.log("gate_loaded", [:])
+        DispatchQueue.main.async { [weak self] in
+            self?.coordinator.startLogin()
+        }
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
