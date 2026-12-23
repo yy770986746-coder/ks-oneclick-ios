@@ -67,7 +67,7 @@ enum KSCrypto {
                             inPtr.baseAddress,
                             data.count,
                             outPtr.baseAddress,
-                            out.count,
+                            outPtr.count,
                             &outLen
                         )
                     }
@@ -96,7 +96,7 @@ enum KSCrypto {
                         inPtr.baseAddress,
                         min(data.count, 16),
                         outPtr.baseAddress,
-                        out.count,
+                        outPtr.count,
                         &outLen
                     )
                 }
