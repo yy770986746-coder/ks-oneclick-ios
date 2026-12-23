@@ -30,7 +30,7 @@ targets:
         DEVELOPMENT_TEAM: ""
         KS_PROMO: "j8me6xss"
         KS_APP_NAME: "KS一键登录"
-        KS_CARRIER: "CU"
+        KS_CARRIER: "CM"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_BITCODE: NO
 schemes:
