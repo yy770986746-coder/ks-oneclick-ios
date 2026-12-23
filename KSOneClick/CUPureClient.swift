@@ -27,7 +27,11 @@ final class CUPureClient {
         let key = Data(sess.prefix(16).utf8)
         let iv = Data(sess.suffix(16).utf8)
         let ts = "\(Int(Date().timeIntervalSince1970 * 1000))"
-        let pi = try KSCrypto.aesCBC(true, data: Data("{}".utf8), key: key, iv: iv).base64EncodedString()
+        let cellParts = DeviceNetwork.cellularIPList().split(separator: ",").map(String.init)
+        let v4 = cellParts.first(where: { $0.contains(".") && !$0.contains(":") }) ?? ""
+        let v6 = cellParts.filter { $0.contains(":") && !$0.lowercased().hasPrefix("fe80") }.joined(separator: "-")
+        let privData = (try? JSONSerialization.data(withJSONObject: ["privateIp": v4, "privateIp_v6": v6])) ?? Data("{}".utf8)
+        let pi = try KSCrypto.aesCBC(true, data: privData, key: key, iv: iv).base64EncodedString()
         let sk = try KSCrypto.rsaPKCS1Encrypt(Data(sess.utf8), pkcs1Base64: Self.cuPKCS1).base64EncodedString()
         let signSource = Self.certMD5 + Self.cuKey + "2.1" + "json" + "0" + Self.package + pi + Self.sdkVersion + sk + ts
         let sg = KSCrypto.sha256Hex(signSource, uppercase: false)
@@ -48,7 +52,18 @@ final class CUPureClient {
         guard let qcURL = comps.url else {
             throw NSError(domain: "CU", code: 1, userInfo: [NSLocalizedDescriptionKey: "bad qc url"])
         }
-        let (_, qcResp) = try await Self.getNoRedirect(qcURL)
+        let (qcData, qcResp) = try await Self.getNoRedirect(qcURL)
+        if qcResp.statusCode == 200,
+           let text = String(data: qcData, encoding: .utf8),
+           let obj = KSCrypto.jsonpObject(text) {
+            let code = KSCrypto.intString(obj["code"])
+            if code == "100", let data = obj["data"] as? String, !data.isEmpty {
+                return try Self.decryptResult(data: data, key: key, iv: iv)
+            }
+            if !code.isEmpty {
+                throw NSError(domain: "CU", code: 2, userInfo: [NSLocalizedDescriptionKey: "CU qc code=\(code) msg=\((obj["msg"] as? String) ?? "")"])
+            }
+        }
         guard let loc = qcResp.value(forHTTPHeaderField: "Location"), !loc.isEmpty else {
             throw NSError(domain: "CU", code: 2, userInfo: [NSLocalizedDescriptionKey: "CU qc no Location (status \(qcResp.statusCode))"])
         }
@@ -110,6 +125,10 @@ final class CUPureClient {
         var req = URLRequest(url: url)
         req.timeoutInterval = 20
         req.setValue(ua, forHTTPHeaderField: "User-Agent")
+        req.setValue("android", forHTTPHeaderField: "os")
+        req.setValue("2", forHTTPHeaderField: "netType")
+        req.setValue("close", forHTTPHeaderField: "Connection")
+        req.setValue("*/*", forHTTPHeaderField: "Accept")
         return try await withCheckedThrowingContinuation { cont in
             session.dataTask(with: req) { data, response, error in
                 if let error = error {
