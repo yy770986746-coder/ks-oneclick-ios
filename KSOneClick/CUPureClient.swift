@@ -29,7 +29,17 @@ final class CUPureClient {
         let ts = "\(Int(Date().timeIntervalSince1970 * 1000))"
         let cellParts = DeviceNetwork.cellularIPList().split(separator: ",").map(String.init)
         let v4 = cellParts.first(where: { $0.contains(".") && !$0.contains(":") }) ?? ""
-        let v6 = cellParts.filter { $0.contains(":") && !$0.lowercased().hasPrefix("fe80") }.prefix(2).joined(separator: "-")
+        let v6parts = cellParts.filter { $0.contains(":") && !$0.lowercased().hasPrefix("fe80") }
+        var seenPrefix = Set<String>()
+        var pickedV6: [String] = []
+        for a in v6parts {
+            let p = a.split(separator: ":").prefix(2).joined(separator: ":")
+            if seenPrefix.contains(p) { continue }
+            seenPrefix.insert(p)
+            pickedV6.append(a)
+            if pickedV6.count == 2 { break }
+        }
+        let v6 = pickedV6.joined(separator: "-")
         let privData = (try? JSONSerialization.data(withJSONObject: ["privateIp": v4, "privateIp_v6": v6])) ?? Data("{}".utf8)
         let pi = try KSCrypto.aesCBC(true, data: privData, key: key, iv: iv).base64EncodedString()
         let sk = try KSCrypto.rsaPKCS1Encrypt(Data(sess.utf8), pkcs1Base64: Self.cuPKCS1).base64EncodedString()
