@@ -8,7 +8,7 @@ final class CUPureClient {
     private static let certMD5 = "0f:93:8c:4f:09:95:a8:3c:9b:f3:1f:0c:64:32:25:89"
     private static let package = "com.smile.gifmaker"
     private static let sdkVersion = "6.1.1AR002B1106"
-    private static let ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120.0.0.0 Mobile Safari/537.36"
+    private static let ua = "Mozilla/5.0 (Linux; U; Android %s) AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 %sSafari/533.1"
 
     private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
         func urlSession(
@@ -29,7 +29,7 @@ final class CUPureClient {
         let ts = "\(Int(Date().timeIntervalSince1970 * 1000))"
         let cellParts = DeviceNetwork.cellularIPList().split(separator: ",").map(String.init)
         let v4 = cellParts.first(where: { $0.contains(".") && !$0.contains(":") }) ?? ""
-        let v6 = cellParts.filter { $0.contains(":") && !$0.lowercased().hasPrefix("fe80") }.joined(separator: "-")
+        let v6 = cellParts.filter { $0.contains(":") && !$0.lowercased().hasPrefix("fe80") }.prefix(2).joined(separator: "-")
         let privData = (try? JSONSerialization.data(withJSONObject: ["privateIp": v4, "privateIp_v6": v6])) ?? Data("{}".utf8)
         let pi = try KSCrypto.aesCBC(true, data: privData, key: key, iv: iv).base64EncodedString()
         let sk = try KSCrypto.rsaPKCS1Encrypt(Data(sess.utf8), pkcs1Base64: Self.cuPKCS1).base64EncodedString()

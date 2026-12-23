@@ -61,6 +61,7 @@ final class LoginCoordinator {
                         "phone": result.phone,
                     ])
                 case .unicom:
+                    KSDevLog.shared.log("cu_net", ["cells": DeviceNetwork.cellularIPList()])
                     result = try await CUPureClient().requestAccessCode()
                     carrierTitle = "联通"
                     KSDevLog.shared.log("cu_ok", [
