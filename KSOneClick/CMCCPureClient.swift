@@ -86,6 +86,10 @@ final class CMCCPureClient {
     }
 
     func requestToken() async throws -> CMCCAuthResult {
+        KSDevLog.shared.log("cmcc_state", [
+            "aid": store.aid ?? "",
+            "scripLen": (store.scrip ?? "").count,
+        ])
         if let scrip = store.scrip, !scrip.isEmpty {
             do {
                 return try await cacheRequest(aid: store.ensureAID(), scrip: scrip)
@@ -121,8 +125,23 @@ final class CMCCPureClient {
             "encryptedIV": iv.base64EncodedString(),
             "reqdata": reqdata,
         ]
+        KSDevLog.shared.log("cmcc_req", [
+            "aid": aid,
+            "h": h.string,
+            "encryptedLen": encrypted.count,
+            "reqdataLen": reqdata.count,
+            "ipv4": cellular.ipv4.joined(separator: ","),
+            "ipv6": cellular.ipv6.joined(separator: ","),
+            "defendEOF": "1",
+        ])
         let obj = try await Self.post(json: body, headers: Self.headers(defendEOF: "1"))
         let code = Self.resultCode(obj)
+        KSDevLog.shared.log("cmcc_resp", [
+            "resultCode": code,
+            "desc": (obj["desc"] as? String) ?? "",
+            "keys": Array(obj.keys),
+            "resultdataLen": ((obj["resultdata"] as? String) ?? "").count,
+        ])
         guard code == "103000" else {
             throw CMCCError.response(code, (obj["desc"] as? String) ?? "")
         }
@@ -155,8 +174,17 @@ final class CMCCPureClient {
             aid: aid, scrip: scrip, cellular: cellular,
             includeIPs: false, networkType: "1"
         )
+        KSDevLog.shared.log("cmcc_cache_req", [
+            "aid": aid,
+            "scripLen": scrip.count,
+            "h": h.string,
+        ])
         let obj = try await Self.post(json: h.json, headers: Self.headers(defendEOF: "0"))
         let code = Self.resultCode(obj)
+        KSDevLog.shared.log("cmcc_cache_resp", [
+            "resultCode": code,
+            "desc": (obj["desc"] as? String) ?? "",
+        ])
         guard code == "103000" else {
             throw CMCCError.response(code, (obj["desc"] as? String) ?? "")
         }
@@ -246,7 +274,11 @@ final class CMCCPureClient {
         guard http.statusCode == 200 else {
             throw CMCCError.http("HTTP \(http.statusCode)")
         }
-        guard let obj = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            KSDevLog.shared.log("cmcc_nonjson", [
+                "status": http.statusCode,
+                "body": String((String(data: data, encoding: .utf8) ?? "").prefix(500)),
+            ])
             throw CMCCError.decoding("response is not object")
         }
         return obj

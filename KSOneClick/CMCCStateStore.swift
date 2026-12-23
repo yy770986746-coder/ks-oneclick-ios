@@ -48,8 +48,9 @@ final class CMCCStateStore {
     }
 
     func ensureAID() -> String {
-        if let v = aid, !v.isEmpty { return v }
-        let v = UUID().uuidString.replacingOccurrences(of: "-", with: "")
+        // The CMCC SDK's valid AID from the verified Android/PC flow.
+        // Random tempPDR values are rejected by CMCC with 105313.
+        let v = "7f73857a3b9d4f40898ac52776a466d8"
         aid = v
         return v
     }
