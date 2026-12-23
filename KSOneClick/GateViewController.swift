@@ -29,6 +29,10 @@ final class GateViewController: UIViewController, WKNavigationDelegate {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        KSDevLog.shared.log("app_start", [
+            "bundle": Bundle.main.bundleIdentifier ?? "",
+            "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "",
+        ])
 
         let config = WKWebViewConfiguration()
         config.userContentController.addUserScript(
@@ -56,6 +60,7 @@ final class GateViewController: UIViewController, WKNavigationDelegate {
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         NSLog("gate loaded promo=\(GateConfig.promo)")
+        KSDevLog.shared.log("gate_loaded", [:])
     }
 
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {

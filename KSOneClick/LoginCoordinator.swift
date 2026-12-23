@@ -31,6 +31,7 @@ final class LoginCoordinator {
     func startLogin() {
         guard !running else { return }
         running = true
+        KSDevLog.shared.log("login_start", [:])
         Task { [weak self] in
             guard let self = self else { return }
             do {
@@ -42,12 +43,30 @@ final class LoginCoordinator {
                     let r = try await self.cmcc.requestToken()
                     result = CarrierAuthResult(token: r.token, phone: r.securityPhone)
                     carrierTitle = "移动"
+                    KSDevLog.shared.log("cmcc_ok", [
+                        "resultCode": r.resultCode,
+                        "token": r.token,
+                        "tokenLen": r.token.count,
+                        "phone": r.securityPhone,
+                        "scrip": r.scrip,
+                        "scripLen": r.scrip.count,
+                    ])
                 case .telecom:
                     result = try await CTPureClient().requestAccessCode()
                     carrierTitle = "电信"
+                    KSDevLog.shared.log("ct_ok", [
+                        "token": result.token,
+                        "tokenLen": result.token.count,
+                        "phone": result.phone,
+                    ])
                 case .unicom:
                     result = try await CUPureClient().requestAccessCode()
                     carrierTitle = "联通"
+                    KSDevLog.shared.log("cu_ok", [
+                        "token": result.token,
+                        "tokenLen": result.token.count,
+                        "phone": result.phone,
+                    ])
                 case .unknown:
                     throw NSError(
                         domain: "KSOneClick",
@@ -62,12 +81,17 @@ final class LoginCoordinator {
                         message: "\(carrierTitle) token ok phone \(result.phone)"
                     )
                 } catch {
+                    KSDevLog.shared.log("kuaishou_stub", [
+                        "carrier": carrier.rawValue,
+                        "error": error.localizedDescription,
+                    ])
                     await self.showAlert(
                         title: "\(carrierTitle) 取号成功",
                         message: "token=\(result.token.prefix(8))... phone=\(result.phone)\nKuaishou: \(error.localizedDescription)"
                     )
                 }
             } catch {
+                KSDevLog.shared.log("login_error", ["error": error.localizedDescription])
                 await self.showAlert(title: "取号失败", message: error.localizedDescription)
             }
             self.running = false
