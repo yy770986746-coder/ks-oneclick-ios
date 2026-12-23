@@ -8,7 +8,7 @@ final class CUPureClient {
     private static let certMD5 = "0f:93:8c:4f:09:95:a8:3c:9b:f3:1f:0c:64:32:25:89"
     private static let package = "com.smile.gifmaker"
     private static let sdkVersion = "6.1.1AR002B1106"
-    private static let ua = "Mozilla/5.0 (Linux; U; Android %s) AppleWebKit/533.1 (KHTML, like Gecko) Version/4.0 %sSafari/533.1"
+    private static let ua = "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
 
     private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
         func urlSession(
@@ -27,41 +27,36 @@ final class CUPureClient {
         let key = Data(sess.prefix(16).utf8)
         let iv = Data(sess.suffix(16).utf8)
         let ts = "\(Int(Date().timeIntervalSince1970 * 1000))"
-        let cellParts = DeviceNetwork.cellularIPList().split(separator: ",").map(String.init)
-        let v4 = cellParts.first(where: { $0.contains(".") && !$0.contains(":") }) ?? ""
-        let v6parts = cellParts.filter { $0.contains(":") && !$0.lowercased().hasPrefix("fe80") }
-        var seenPrefix = Set<String>()
-        var pickedV6: [String] = []
-        for a in v6parts {
-            let p = a.split(separator: ":").prefix(2).joined(separator: ":")
-            if seenPrefix.contains(p) { continue }
-            seenPrefix.insert(p)
-            pickedV6.append(a)
-            if pickedV6.count == 2 { break }
-        }
-        let v6 = pickedV6.joined(separator: "-")
-        let privData = (try? JSONSerialization.data(withJSONObject: ["privateIp": v4, "privateIp_v6": v6])) ?? Data("{}".utf8)
+        // Match the working ref implementation: the field is AES-CBC("{}").
+        let privData = Data("{}".utf8)
         let pi = try KSCrypto.aesCBC(true, data: privData, key: key, iv: iv).base64EncodedString()
         let sk = try KSCrypto.rsaPKCS1Encrypt(Data(sess.utf8), pkcs1Base64: Self.cuPKCS1).base64EncodedString()
         let signSource = Self.certMD5 + Self.cuKey + "2.1" + "json" + "0" + Self.package + pi + Self.sdkVersion + sk + ts
         let sg = KSCrypto.sha256Hex(signSource, uppercase: false)
-        var comps = URLComponents(string: Self.cuQC)!
-        comps.queryItems = [
-            URLQueryItem(name: "androidMd5", value: Self.certMD5),
-            URLQueryItem(name: "apiKey", value: Self.cuKey),
-            URLQueryItem(name: "apiVersion", value: "2.1"),
-            URLQueryItem(name: "format", value: "json"),
-            URLQueryItem(name: "operator", value: "0"),
-            URLQueryItem(name: "packName", value: Self.package),
-            URLQueryItem(name: "privateIp", value: pi),
-            URLQueryItem(name: "sdkVersion", value: Self.sdkVersion),
-            URLQueryItem(name: "secretKey", value: sk),
-            URLQueryItem(name: "sign", value: sg),
-            URLQueryItem(name: "timeStamp", value: ts),
-        ]
-        guard let qcURL = comps.url else {
+        let qcQuery = KSCrypto.queryString([
+            ("androidMd5", Self.certMD5),
+            ("apiKey", Self.cuKey),
+            ("apiVersion", "2.1"),
+            ("format", "json"),
+            ("operator", "0"),
+            ("packName", Self.package),
+            ("privateIp", pi),
+            ("sdkVersion", Self.sdkVersion),
+            ("secretKey", sk),
+            ("sign", sg),
+            ("timeStamp", ts),
+        ])
+        guard let qcURL = URL(string: Self.cuQC + "?" + qcQuery) else {
             throw NSError(domain: "CU", code: 1, userInfo: [NSLocalizedDescriptionKey: "bad qc url"])
         }
+        KSDevLog.shared.log("cu_qc_req", [
+            "ts": ts,
+            "androidMd5": Self.certMD5,
+            "pi": pi,
+            "sk": sk,
+            "sign": sg,
+            "ua": Self.ua,
+        ])
         let (qcData, qcResp) = try await Self.getNoRedirect(qcURL)
         if qcResp.statusCode == 200,
            let text = String(data: qcData, encoding: .utf8),
@@ -111,13 +106,12 @@ final class CUPureClient {
         guard !code.isEmpty else {
             throw NSError(domain: "CU", code: 5, userInfo: [NSLocalizedDescriptionKey: "CU enrich no code"])
         }
-        var authComps = URLComponents(string: Self.cuAuth)!
-        authComps.queryItems = [
-            URLQueryItem(name: "seq", value: seq),
-            URLQueryItem(name: "code", value: code),
-            URLQueryItem(name: "province", value: "1"),
-        ]
-        guard let authURL = authComps.url else {
+        let authQuery = KSCrypto.queryString([
+            ("seq", seq),
+            ("code", code),
+            ("province", "1"),
+        ])
+        guard let authURL = URL(string: Self.cuAuth + "?" + authQuery) else {
             throw NSError(domain: "CU", code: 6, userInfo: [NSLocalizedDescriptionKey: "bad auth url"])
         }
         let ja = try await Self.getJSON(authURL, headers: ["User-Agent": Self.ua])

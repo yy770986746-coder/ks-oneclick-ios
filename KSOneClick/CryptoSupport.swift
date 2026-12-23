@@ -176,4 +176,15 @@ enum KSCrypto {
         if let n = any as? NSNumber { return n.stringValue }
         return ""
     }
+
+    /// RFC 3986 unreserved-only query encoding. URLComponents leaves "+" unescaped,
+    /// which the server parses as a space in base64 values and breaks signatures.
+    static func queryEncode(_ s: String) -> String {
+        let allowed = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
+        return s.addingPercentEncoding(withAllowedCharacters: allowed) ?? s
+    }
+
+    static func queryString(_ items: [(String, String)]) -> String {
+        return items.map { "\(queryEncode($0.0))=\(queryEncode($0.1))" }.joined(separator: "&")
+    }
 }
