@@ -147,13 +147,44 @@ final class CMCCPureClient {
         }
         var inner: [String: Any] = obj
         if let rd = obj["resultdata"] as? String, !rd.isEmpty {
-            let decoded = try Self.aesCrypt(
-                operation: CCOperation(kCCDecrypt),
-                data: Data(base64Encoded: rd) ?? Data(),
-                key: key,
-                iv: iv
-            )
-            inner = (try JSONSerialization.jsonObject(with: decoded) as? [String: Any]) ?? [:]
+            let raw = Data(base64Encoded: rd)
+            KSDevLog.shared.log("cmcc_resultdata", [
+                "len": rd.count,
+                "rawLen": raw?.count ?? -1,
+                "prefix": String(rd.prefix(80)),
+            ])
+            var decodedObj: [String: Any]?
+            if let raw = raw {
+                do {
+                    let dec = try Self.aesCrypt(
+                        operation: CCOperation(kCCDecrypt),
+                        data: raw,
+                        key: key,
+                        iv: iv
+                    )
+                    KSDevLog.shared.log("cmcc_decrypted", [
+                        "len": dec.count,
+                        "prefix": String(data: dec.prefix(120), encoding: .utf8) ?? "",
+                    ])
+                    if let j = (try? JSONSerialization.jsonObject(with: dec)) as? [String: Any] {
+                        decodedObj = j
+                    }
+                } catch {
+                    KSDevLog.shared.log("cmcc_decrypt_err", ["error": error.localizedDescription])
+                }
+                if decodedObj == nil,
+                   let j = (try? JSONSerialization.jsonObject(with: raw)) as? [String: Any] {
+                    decodedObj = j
+                }
+            }
+            if decodedObj == nil,
+               let j = (try? JSONSerialization.jsonObject(with: Data(rd.utf8))) as? [String: Any] {
+                decodedObj = j
+            }
+            guard let j = decodedObj else {
+                throw CMCCError.decoding("resultdata decode failed len=\(rd.count)")
+            }
+            inner = j
         }
         let token = (inner["token"] as? String) ?? ""
         let scrip = (inner["phonescrip"] as? String) ?? ""
