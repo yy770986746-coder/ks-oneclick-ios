@@ -32,7 +32,8 @@ final class CUPureClient {
                 let msg = error.localizedDescription
                 // CU auth 2103 (seq not found/expired) is transient; a fresh qc/seq
                 // succeeds. Retry the whole flow instead of failing the app.
-                if msg.contains("code=2103") || msg.contains("code=2102") || msg.contains("no seq") {
+                if msg.contains("code=2103") || msg.contains("code=2102") || msg.contains("no seq") ||
+                    msg.contains("请求超时") || msg.contains("timed out") || msg.contains("timeout") {
                     let ns = UInt64((attempt + 1) * 1_000_000_000)
                     try? await Task.sleep(nanoseconds: ns)
                     continue
@@ -121,6 +122,15 @@ final class CUPureClient {
         ]
         let ej = try await Self.getJSON(enrichURL, headers: headers)
         let code = KSCrypto.intString(ej["code"])
+        let enrichSeq = KSCrypto.intString(ej["seq"])
+        let authSeq = enrichSeq.isEmpty ? seq : enrichSeq
+        KSDevLog.shared.log("cu_enrich", [
+            "code": code,
+            "qcSeq": seq,
+            "enrichSeq": enrichSeq,
+            "authSeq": authSeq,
+            "hasData": (ej["data"] as? String)?.isEmpty == false,
+        ])
         if code == "100", let data = ej["data"] as? String, !data.isEmpty {
             return try Self.decryptResult(data: data, key: key, iv: iv)
         }
@@ -128,7 +138,7 @@ final class CUPureClient {
             throw NSError(domain: "CU", code: 5, userInfo: [NSLocalizedDescriptionKey: "CU enrich no code"])
         }
         let authQuery = KSCrypto.queryString([
-            ("seq", seq),
+            ("seq", authSeq),
             ("code", code),
             ("province", "1"),
         ])
