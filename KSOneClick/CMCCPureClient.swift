@@ -147,7 +147,10 @@ final class CMCCPureClient {
         }
         var inner: [String: Any] = obj
         if let rd = obj["resultdata"] as? String, !rd.isEmpty {
-            let raw = Data(base64Encoded: rd)
+            // CMCC returns base64 with embedded spaces/line breaks; Swift's
+            // Data(base64Encoded:) rejects them (rawLen = -1). Strip whitespace.
+            let b64 = rd.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
+            let raw = Data(base64Encoded: b64)
             KSDevLog.shared.log("cmcc_resultdata", [
                 "len": rd.count,
                 "rawLen": raw?.count ?? -1,
