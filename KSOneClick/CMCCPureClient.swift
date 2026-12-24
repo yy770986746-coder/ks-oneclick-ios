@@ -209,6 +209,7 @@ final class CMCCPureClient {
         networkType: String
     ) -> HRequest {
         let ipv4 = includeIPs ? cellular.ipv4.joined(separator: ",") : ""
+        let ipv6 = includeIPs ? cellular.ipv6.joined(separator: ",") : ""
         var h: [String: String] = [
             "a": "1.0",
             "b": sdkVersion,
@@ -229,7 +230,7 @@ final class CMCCPureClient {
             "q": appPackage,
             "r": appSign,
             "s": ipv4,
-            "t": "",
+            "t": ipv6,
             "u": "002",
             "v": aid,
             "w": "authz",
