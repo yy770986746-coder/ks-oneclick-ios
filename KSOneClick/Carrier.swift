@@ -19,7 +19,17 @@ enum CarrierDetector {
         }
         let info = CTTelephonyNetworkInfo()
         let providers = info.serviceSubscriberCellularProviders ?? [:]
-        for (_, carrier) in providers {
+        var ordered: [CTCarrier] = []
+        if let id = info.dataServiceIdentifier, let c = providers[id] {
+            ordered.append(c)
+        }
+        for (id, carrier) in providers where id != info.dataServiceIdentifier {
+            ordered.append(carrier)
+        }
+        if let legacy = info.subscriberCellularProvider {
+            ordered.append(legacy)
+        }
+        for carrier in ordered {
             let code = (carrier.mobileCountryCode ?? "") + (carrier.mobileNetworkCode ?? "")
             switch code {
             case "46000", "46002", "46004", "46007": return .cmcc

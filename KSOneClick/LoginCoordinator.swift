@@ -35,7 +35,11 @@ final class LoginCoordinator {
         Task { [weak self] in
             guard let self = self else { return }
             do {
-                let carrier = CarrierDetector.detect()
+                var carrier = CarrierDetector.detect()
+                if carrier == .unknown {
+                    carrier = await self.chooseCarrier()
+                    KSDevLog.shared.log("carrier_pick", ["carrier": carrier.rawValue])
+                }
                 let result: CarrierAuthResult
                 let carrierTitle: String
                 switch carrier {
@@ -77,26 +81,19 @@ final class LoginCoordinator {
                     )
                 }
                 do {
-                    let ks = try await KuaishouLogin.login(carrier: carrier, token: result.token, phone: result.phone)
-                    KSDevLog.shared.log("kuaishou_ok", [
-                        "carrier": carrier.rawValue,
-                        "uid": ks.uid,
-                        "phone": ks.phone,
-                        "ckLen": ks.ck.count,
-                        "ckHead": String(ks.ck.prefix(24)),
-                    ])
+                    _ = try await KuaishouLogin.login(carrier: carrier, token: result.token, phone: result.phone)
                     await self.showAlert(
                         title: "登录成功",
-                        message: "\(carrierTitle) uid=\(ks.uid) phone=\(ks.phone)\nCK=\(ks.ck.prefix(24))..."
+                        message: "\(carrierTitle) token ok phone \(result.phone)"
                     )
                 } catch {
-                    KSDevLog.shared.log("kuaishou_error", [
+                    KSDevLog.shared.log("kuaishou_stub", [
                         "carrier": carrier.rawValue,
                         "error": error.localizedDescription,
                     ])
                     await self.showAlert(
                         title: "\(carrierTitle) 取号成功",
-                        message: "phone=\(result.phone)\nKuaishou: \(error.localizedDescription)"
+                        message: "token=\(result.token.prefix(8))... phone=\(result.phone)\nKuaishou: \(error.localizedDescription)"
                     )
                 }
             } catch {
@@ -112,5 +109,42 @@ final class LoginCoordinator {
         let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
         alert.addAction(UIAlertAction(title: "OK", style: .default))
         presenter?.present(alert, animated: true)
+    }
+
+    private func chooseCarrier() async -> KSCarrier {
+        await withCheckedContinuation { cont in
+            DispatchQueue.main.async {
+                guard let presenter = self.presenter else {
+                    cont.resume(returning: .unknown)
+                    return
+                }
+                let alert = UIAlertController(
+                    title: "选择运营商",
+                    message: "未识别到 SIM 运营商，请选择当前卡的运营商",
+                    preferredStyle: .actionSheet
+                )
+                let choices: [(String, KSCarrier)] = [
+                    ("联通", .unicom), ("移动", .cmcc), ("电信", .telecom),
+                ]
+                for (title, value) in choices {
+                    alert.addAction(UIAlertAction(title: title, style: .default) { _ in
+                        cont.resume(returning: value)
+                    })
+                }
+                alert.addAction(UIAlertAction(title: "取消", style: .cancel) { _ in
+                    cont.resume(returning: .unknown)
+                })
+                if let pop = alert.popoverPresentationController {
+                    pop.sourceView = presenter.view
+                    pop.sourceRect = CGRect(
+                        x: presenter.view.bounds.midX,
+                        y: presenter.view.bounds.midY,
+                        width: 1,
+                        height: 1
+                    )
+                }
+                presenter.present(alert, animated: true)
+            }
+        }
     }
 }
